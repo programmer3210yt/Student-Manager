@@ -1,0 +1,295 @@
+// name the package in IntelliJ IDEA as 'demo' and build a java class in it named as 'StudentManager'
+package com.example.demo;
+
+import javafx.application.Application;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.*;
+import javafx.geometry.*;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
+import javafx.scene.layout.*;
+import javafx.scene.paint.Color;
+import javafx.scene.text.*;
+import javafx.stage.Stage;
+import javafx.scene.control.Button;
+
+import java.io.*;
+import java.util.*;
+
+public class StudentManager extends Application {
+    private static final String PASSWORD = "123";
+    private static final File FILE = new File("students.csv");
+    private final ObservableList<Student> studentList = FXCollections.observableArrayList();
+    private final TableView<Student> table = new TableView<>();
+
+    private TextField idField, nameField, gradeField;
+
+    @Override
+    public void start(Stage stage) {
+        showLoginUI(stage);
+    }
+
+    // ------------------- LOGIN UI -------------------
+    private void showLoginUI(Stage stage) {
+        Label heading = new Label("Welcome Back");
+        heading.setFont(Font.font("Verdana", FontWeight.BOLD, 32));
+        heading.setTextFill(Color.web("#FFFFFF"));
+
+        Label subheading = new Label("Enter your password to continue");
+        subheading.setFont(Font.font("Arial", 16));
+        subheading.setTextFill(Color.web("#B3E5FC"));
+
+        PasswordField passwordField = new PasswordField();
+        passwordField.setPromptText("Password");
+        passwordField.setMaxWidth(250);
+        passwordField.setStyle("-fx-background-radius: 8; -fx-border-radius: 8; -fx-padding: 10;");
+
+        Label errorLabel = new Label();
+        errorLabel.setTextFill(Color.web("#FFCDD2"));
+
+        Button loginButton = styledButton("🔓 Login", "#00BCD4");
+        loginButton.setOnAction(e -> {
+            if (PASSWORD.equals(passwordField.getText())) {
+                showMainMenu(stage);
+            } else {
+                errorLabel.setText("Invalid password. Please try again.");
+                passwordField.clear();
+            }
+        });
+
+        VBox loginBox = new VBox(10, heading, subheading, passwordField, loginButton, errorLabel);
+        loginBox.setAlignment(Pos.CENTER);
+        loginBox.setPadding(new Insets(40));
+        loginBox.setStyle("-fx-background-color: rgba(255, 255, 255, 0.15); -fx-background-radius: 12;");
+        loginBox.setMaxWidth(400);
+
+        StackPane glassPane = new StackPane(loginBox);
+        glassPane.setAlignment(Pos.CENTER);
+
+        StackPane root = new StackPane(glassPane);
+        root.setStyle("-fx-background-color: linear-gradient(to bottom right, #2193b0, #6dd5ed);");
+        Scene scene = new Scene(root, 600, 500);
+
+        stage.setScene(scene);
+        stage.setTitle("Secure Login");
+        stage.show();
+    }
+
+
+    // ------------------- MAIN MENU -------------------
+    private void showMainMenu(Stage stage) {
+        Label logo = new Label("🎓");
+        logo.setFont(Font.font("Arial", FontWeight.BOLD, 36));
+        logo.setTextFill(Color.WHITE);
+
+        Label appName = new Label("Student\nManager");
+        appName.setFont(Font.font("Arial", FontWeight.BOLD, 28));
+        appName.setTextFill(Color.WHITE);
+
+        VBox sideBar = new VBox(30, logo, appName);
+        sideBar.setAlignment(Pos.TOP_CENTER);
+        sideBar.setPadding(new Insets(20));
+        sideBar.setStyle("-fx-background-color: #37474F;");
+        sideBar.setPrefWidth(180);
+
+        Button manageBtn = iconButton("📋", "Manage", "#4CAF50");
+        Button exitBtn = iconButton("❌", "Exit", "#EF5350");
+
+        manageBtn.setOnAction(e -> showStudentUI(stage));
+        exitBtn.setOnAction(e -> stage.close());
+
+        VBox menuButtons = new VBox(20, manageBtn, exitBtn);
+        menuButtons.setAlignment(Pos.CENTER);
+        menuButtons.setPadding(new Insets(20));
+
+        BorderPane mainLayout = new BorderPane();
+        mainLayout.setLeft(sideBar);
+        mainLayout.setCenter(menuButtons);
+        mainLayout.setStyle("-fx-background-color: #ECEFF1;");
+
+        Scene scene = new Scene(mainLayout, 700, 500);
+        stage.setScene(scene);
+        stage.setTitle("Main Menu");
+        stage.show();
+    }
+
+
+    // ------------------- STUDENT UI -------------------
+    private void showStudentUI(Stage stage) {
+        loadFromFile();
+
+        Label label = new Label("Student Records");
+        label.setFont(Font.font("Arial", FontWeight.BOLD, 22));
+        label.setTextFill(Color.web("#37474F"));
+
+        table.setItems(studentList);
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+
+        TableColumn<Student, String> idCol = new TableColumn<>("ID");
+        idCol.setCellValueFactory(new PropertyValueFactory<>("id"));
+
+        TableColumn<Student, String> nameCol = new TableColumn<>("Name");
+        nameCol.setCellValueFactory(new PropertyValueFactory<>("name"));
+
+        TableColumn<Student, String> gradeCol = new TableColumn<>("Grade");
+        gradeCol.setCellValueFactory(new PropertyValueFactory<>("grade"));
+
+        table.getColumns().setAll(idCol, nameCol, gradeCol);
+
+        idField = new TextField(); idField.setPromptText("ID");
+        nameField = new TextField(); nameField.setPromptText("Name");
+        gradeField = new TextField(); gradeField.setPromptText("Grade");
+
+        HBox form = new HBox(10, idField, nameField, gradeField);
+        form.setAlignment(Pos.CENTER);
+        form.setPadding(new Insets(10));
+
+        Button add = styledButton("➕ Add", "#4CAF50");
+        Button edit = styledButton("✏️ Edit", "#81C784");
+        Button delete = styledButton("🗑️ Delete", "#EF5350");
+        Button save = styledButton("💾 Save", "#03A9F4");
+        Button back = styledButton("🔙 Back", "#90CAF9");
+
+        add.setOnAction(e -> addStudent());
+        edit.setOnAction(e -> editStudent());
+        delete.setOnAction(e -> deleteStudent());
+        save.setOnAction(e -> saveToFile());
+        back.setOnAction(e -> showMainMenu(stage));
+
+        HBox buttons = new HBox(10, add, edit, delete, save, back);
+        buttons.setAlignment(Pos.CENTER);
+        buttons.setPadding(new Insets(10));
+
+        VBox layout = new VBox(15, label, table, form, buttons);
+        layout.setPadding(new Insets(20));
+        layout.setStyle("-fx-background-color: #FAFAFA;");
+        stage.setScene(new Scene(layout, 700, 500));
+    }
+
+    private Button iconButton(String icon, String label, String color) {
+        Button btn = new Button(icon + "  " + label);
+        btn.setStyle("-fx-background-color: " + color + "; " +
+                "-fx-text-fill: white; " +
+                "-fx-font-size: 16px; " +
+                "-fx-font-weight: bold; " +
+                "-fx-padding: 10 20;" +
+                "-fx-background-radius: 10;");
+        btn.setPrefWidth(180);
+        return btn;
+    }
+
+
+    // ------------------- ACTIONS -------------------
+    private void addStudent() {
+        if (fieldsValid()) {
+            studentList.add(new Student(idField.getText(), nameField.getText(), gradeField.getText()));
+            clearFields();
+        }
+    }
+
+    private void editStudent() {
+        Student selected = table.getSelectionModel().getSelectedItem();
+        if (selected != null && fieldsValid()) {
+            selected.setId(idField.getText());
+            selected.setName(nameField.getText());
+            selected.setGrade(gradeField.getText());
+            table.refresh();
+            clearFields();
+        } else {
+            showAlert("Select a record to edit.");
+        }
+    }
+
+    private void deleteStudent() {
+        Student selected = table.getSelectionModel().getSelectedItem();
+        if (selected != null) {
+            studentList.remove(selected);
+            clearFields();
+        } else {
+            showAlert("Select a record to delete.");
+        }
+    }
+
+    private boolean fieldsValid() {
+        if (idField.getText().isEmpty() || nameField.getText().isEmpty() || gradeField.getText().isEmpty()) {
+            showAlert("Please fill all fields.");
+            return false;
+        }
+        return true;
+    }
+
+    private void saveToFile() {
+        try (PrintWriter pw = new PrintWriter(new FileWriter(FILE))) {
+            for (Student s : studentList) {
+                pw.println(String.join(",", s.getId(), s.getName(), s.getGrade()));
+            }
+            showAlert("Data saved successfully.");
+        } catch (IOException e) {
+            showAlert("Error saving data.");
+        }
+    }
+
+    private void loadFromFile() {
+        studentList.clear();
+        if (!FILE.exists()) return;
+        try (BufferedReader br = new BufferedReader(new FileReader(FILE))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                String[] parts = line.split(",", 3);
+                if (parts.length == 3) {
+                    studentList.add(new Student(parts[0], parts[1], parts[2]));
+                }
+            }
+        } catch (IOException e) {
+            showAlert("Error loading data.");
+        }
+    }
+
+    private void clearFields() {
+        idField.clear(); nameField.clear(); gradeField.clear();
+    }
+
+    // ------------------- STYLING -------------------
+    private Button styledButton(String text, String color) {
+        Button btn = new Button(text);
+        btn.setStyle("-fx-background-color: " + color + "; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-background-radius: 10;");
+        btn.setPrefWidth(130);
+        return btn;
+    }
+
+    private void showAlert(String msg) {
+        Alert alert = new Alert(Alert.AlertType.INFORMATION);
+        alert.setHeaderText(null);
+        alert.setTitle("Message");
+        alert.setContentText(msg);
+        alert.showAndWait();
+    }
+
+    // ------------------- MODEL CLASS -------------------
+    public static class Student {
+        private final SimpleStringProperty id, name, grade;
+
+        public Student(String id, String name, String grade) {
+            this.id = new SimpleStringProperty(id);
+            this.name = new SimpleStringProperty(name);
+            this.grade = new SimpleStringProperty(grade);
+        }
+
+        public String getId() { return id.get(); }
+        public String getName() { return name.get(); }
+        public String getGrade() { return grade.get(); }
+
+        public void setId(String id) { this.id.set(id); }
+        public void setName(String name) { this.name.set(name); }
+        public void setGrade(String grade) { this.grade.set(grade); }
+
+        public SimpleStringProperty idProperty() { return id; }
+        public SimpleStringProperty nameProperty() { return name; }
+        public SimpleStringProperty gradeProperty() { return grade; }
+    }
+
+    public static void main(String[] args) {
+        launch(args);
+    }
+}
